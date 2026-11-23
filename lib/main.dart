@@ -416,6 +416,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
 
+    // Aguarda a animação de fechamento do diálogo terminar antes de
+    // descartar o controller ainda utilizado pelo TextField.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     controller.dispose();
     if (newGoal == null || !mounted) return;
 
@@ -944,6 +947,8 @@ class _AddFoodScreenState extends State<AddFoodScreen>
       },
     );
 
+    // O Future de showDialog termina antes de a transição visual acabar.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     quantityController.dispose();
 
     if (result == null || !mounted) return;
@@ -1089,6 +1094,7 @@ class _AddFoodScreenState extends State<AddFoodScreen>
         ],
       ),
     );
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     controller.dispose();
     if (grams == null || !mounted) return;
 
@@ -1811,6 +1817,95 @@ class _AddFoodScreenState extends State<AddFoodScreen>
 // -----------------------------------------------------------------------------
 // COMPONENTES AUXILIARES DO DASHBOARD
 // -----------------------------------------------------------------------------
+// Indicadores estáticos: evitam animações internas desnecessárias ao atualizar
+// os valores do Dashboard e do histórico.
+class _StaticProgressBar extends StatelessWidget {
+  final double progress;
+  final Color color;
+  final Color backgroundColor;
+  final double height;
+
+  const _StaticProgressBar({
+    required this.progress,
+    required this.color,
+    required this.backgroundColor,
+    required this.height,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final value = progress.clamp(0.0, 1.0);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: Stack(
+          children: [
+            Positioned.fill(child: ColoredBox(color: backgroundColor)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: value,
+                child: SizedBox.expand(child: ColoredBox(color: color)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StaticProgressRingPainter extends CustomPainter {
+  final double progress;
+  final Color color;
+  final Color backgroundColor;
+  final double strokeWidth;
+
+  const _StaticProgressRingPainter({
+    required this.progress,
+    required this.color,
+    required this.backgroundColor,
+    required this.strokeWidth,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (size.shortestSide - strokeWidth) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    final trackPaint = Paint()
+      ..color = backgroundColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+
+    final valuePaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawCircle(center, radius, trackPaint);
+    canvas.drawArc(
+      rect,
+      -1.57079632679,
+      6.28318530718 * progress.clamp(0.0, 1.0),
+      false,
+      valuePaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _StaticProgressRingPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.color != color ||
+        oldDelegate.backgroundColor != backgroundColor ||
+        oldDelegate.strokeWidth != strokeWidth;
+  }
+}
+
 class _CalorieSummaryCard extends StatelessWidget {
   final double consumed;
   final double goal;
@@ -1903,12 +1998,13 @@ class _CalorieSummaryCard extends StatelessWidget {
                       SizedBox(
                         width: 88,
                         height: 88,
-                        child: CircularProgressIndicator(
-                          value: progress,
-                          strokeWidth: 9,
-                          strokeCap: StrokeCap.round,
-                          backgroundColor: AppColors.softGreen,
-                          color: AppColors.primary,
+                        child: CustomPaint(
+                          painter: _StaticProgressRingPainter(
+                            progress: progress,
+                            color: AppColors.primary,
+                            backgroundColor: AppColors.softGreen,
+                            strokeWidth: 9,
+                          ),
                         ),
                       ),
                       Column(
@@ -2050,14 +2146,11 @@ class _MacroCard extends StatelessWidget {
               style: const TextStyle(color: AppColors.muted, fontSize: 10),
             ),
             const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: LinearProgressIndicator(
-                value: progress,
-                color: color,
-                backgroundColor: color.withValues(alpha: 0.14),
-                minHeight: 6,
-              ),
+            _StaticProgressBar(
+              progress: progress,
+              color: color,
+              backgroundColor: color.withValues(alpha: 0.14),
+              height: 6,
             ),
           ],
         ),
@@ -2187,6 +2280,7 @@ class MealDetailScreen extends StatelessWidget {
       ),
     );
 
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     controller.dispose();
 
     if (newQuantity == null) return;
@@ -2550,14 +2644,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               ],
                             ),
                             const SizedBox(height: 14),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(20),
-                              child: LinearProgressIndicator(
-                                value: progress,
-                                minHeight: 8,
-                                color: AppColors.primary,
-                                backgroundColor: AppColors.softGreen,
-                              ),
+                            _StaticProgressBar(
+                              progress: progress,
+                              color: AppColors.primary,
+                              backgroundColor: AppColors.softGreen,
+                              height: 8,
                             ),
                             const SizedBox(height: 10),
                             Row(
