@@ -29,6 +29,7 @@ O aplicativo permite registrar alimentos, montar pratos personalizados, definir 
 - Resumo individual das refeições do dia.
 - Saudação personalizada com o nome do usuário.
 - Atualização dos indicadores conforme os registros são modificados.
+<img width="200" height="433" alt="Captura de tela 2026-11-27 190155" src="https://github.com/user-attachments/assets/2587fe49-ce72-471a-958e-fe7aa4eccf39" />
 
 ### 🍽️ Registro de refeições
 O aplicativo permite organizar os alimentos em quatro refeições:
@@ -37,6 +38,7 @@ O aplicativo permite organizar os alimentos em quatro refeições:
 - Almoço.
 - Lanche da tarde.
 - Jantar.
+<img width="205" height="433" alt="Captura de tela 2026-11-27 190329" src="https://github.com/user-attachments/assets/b161ec03-17cf-4dd9-99db-6db7ac8801bc" />
 
 Em cada refeição é possível:
 - Adicionar alimentos.
@@ -52,6 +54,7 @@ Em cada refeição é possível:
 - Pesquisa de alimentos pelo nome.
 - Exibição de informações nutricionais por 100 gramas.
 - Cálculo automático dos valores nutricionais conforme a quantidade selecionada.
+<img width="200" height="426" alt="Captura de tela 2026-11-27 190624" src="https://github.com/user-attachments/assets/beb49cb3-377a-432d-803d-01d88988bc16" />
 
 ### ✍️ Registro manual de alimentos
 - Cadastro de alimentos que não estão disponíveis no catálogo.
@@ -60,6 +63,7 @@ Em cada refeição é possível:
 - Cálculo automático de calorias com base nos macronutrientes.
 - Possibilidade de informar manualmente o valor calórico.
 - Salvamento dos alimentos personalizados para reutilização.
+<img width="200" height="433" alt="image" src="https://github.com/user-attachments/assets/c4eaa642-d8d4-4cd9-af3d-77a0bfb2ef07" />
 
 ### 🥪 Montagem de pratos personalizados
 - Criação de pratos com nomes personalizados.
@@ -69,6 +73,7 @@ Em cada refeição é possível:
 - Cálculo dos valores nutricionais totais.
 - Salvamento de pratos para utilização posterior.
 - Adição de pratos salvos diretamente às refeições.
+<img width="200" height="433" alt="image" src="https://github.com/user-attachments/assets/518e4b4d-23a6-4238-ac81-a9032493db8b" />
 
 ### 📅 Histórico alimentar
 - Calendário para selecionar datas anteriores.
@@ -78,6 +83,8 @@ Em cada refeição é possível:
 - Organização dos registros por refeição.
 - Exibição dos alimentos e pratos registrados.
 - Consulta dos valores calóricos de cada refeição.
+<img width="200" height="433" alt="image" src="https://github.com/user-attachments/assets/2f0225b5-9ca5-49f0-b40c-b8414bded36f" />
+
 
 ### ☁️ Integração com Supabase
 - Armazenamento dos dados na nuvem.
