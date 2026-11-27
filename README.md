@@ -18,73 +18,142 @@ O aplicativo permite registrar alimentos, montar pratos personalizados, definir 
 - Opção de sair da conta.
 
 ### 📊 Dashboard
-- Resumo diário do consumo de calorias.
-- Exibição da meta diária de calorias.
-- Indicador visual de progresso da meta.
-- Cálculo de calorias restantes ou excedidas.
-- Acompanhamento dos macronutrientes:
-  - Proteínas.
-  - Carboidratos.
-  - Gorduras.
-- Resumo individual das refeições do dia.
-- Saudação personalizada com o nome do usuário.
-- Atualização dos indicadores conforme os registros são modificados.
-<img width="200" height="433" alt="Captura de tela 2026-11-27 190155" src="https://github.com/user-attachments/assets/2587fe49-ce72-471a-958e-fe7aa4eccf39" />
+
+<table>
+  <tr>
+    <td valign="top">
+      <ul>
+        <li>Resumo diário do consumo de calorias.</li>
+        <li>Exibição da meta diária de calorias.</li>
+        <li>Indicador visual de progresso da meta.</li>
+        <li>Cálculo de calorias restantes ou excedidas.</li>
+        <li>
+          Acompanhamento dos macronutrientes:
+          <ul>
+            <li>Proteínas.</li>
+            <li>Carboidratos.</li>
+            <li>Gorduras.</li>
+          </ul>
+        </li>
+        <li>Resumo individual das refeições do dia.</li>
+        <li>Saudação personalizada com o nome do usuário.</li>
+        <li>Atualização dos indicadores conforme os registros são modificados.</li>
+      </ul>
+    </td>
+    <td valign="top" align="center">
+      <img width="200" height="433" alt="Captura de tela 2026-11-27 190155" src="https://github.com/user-attachments/assets/2587fe49-ce72-471a-958e-fe7aa4eccf39" />
+    </td>
+  </tr>
+</table>
 
 ### 🍽️ Registro de refeições
-O aplicativo permite organizar os alimentos em quatro refeições:
 
-- Café da manhã.
-- Almoço.
-- Lanche da tarde.
-- Jantar.
-<img width="205" height="433" alt="Captura de tela 2026-11-27 190329" src="https://github.com/user-attachments/assets/b161ec03-17cf-4dd9-99db-6db7ac8801bc" />
-
-Em cada refeição é possível:
-- Adicionar alimentos.
-- Informar a quantidade consumida em gramas.
-- Visualizar calorias e macronutrientes calculados proporcionalmente.
-- Consultar o total nutricional da refeição.
-- Editar a quantidade de um alimento registrado.
-- Remover alimentos da refeição.
+<table>
+  <tr>
+    <td valign="top">
+      <p>O aplicativo permite organizar os alimentos em quatro refeições:</p>
+      <ul>
+        <li>Café da manhã.</li>
+        <li>Almoço.</li>
+        <li>Lanche da tarde.</li>
+        <li>Jantar.</li>
+      </ul>
+      <p>Em cada refeição é possível:</p>
+      <ul>
+        <li>Adicionar alimentos.</li>
+        <li>Informar a quantidade consumida em gramas.</li>
+        <li>Visualizar calorias e macronutrientes calculados proporcionalmente.</li>
+        <li>Consultar o total nutricional da refeição.</li>
+        <li>Editar a quantidade de um alimento registrado.</li>
+        <li>Remover alimentos da refeição.</li>
+      </ul>
+    </td>
+    <td valign="top" align="center">
+      <img width="205" height="433" alt="Captura de tela 2026-11-27 190329" src="https://github.com/user-attachments/assets/b161ec03-17cf-4dd9-99db-6db7ac8801bc" />
+    </td>
+  </tr>
+</table>
 
 ### 🔎 Catálogo de alimentos
-- Catálogo de alimentos carregado a partir de um arquivo JSON.
-- Organização por categorias.
-- Pesquisa de alimentos pelo nome.
-- Exibição de informações nutricionais por 100 gramas.
-- Cálculo automático dos valores nutricionais conforme a quantidade selecionada.
-<img width="200" height="426" alt="Captura de tela 2026-11-27 190624" src="https://github.com/user-attachments/assets/beb49cb3-377a-432d-803d-01d88988bc16" />
+
+<table>
+  <tr>
+    <td valign="top">
+      <ul>
+        <li>Catálogo de alimentos carregado a partir de um arquivo JSON.</li>
+        <li>Organização por categorias.</li>
+        <li>Pesquisa de alimentos pelo nome.</li>
+        <li>Exibição de informações nutricionais por 100 gramas.</li>
+        <li>Cálculo automático dos valores nutricionais conforme a quantidade selecionada.</li>
+      </ul>
+    </td>
+    <td valign="top" align="center">
+      <img width="200" height="426" alt="Captura de tela 2026-11-27 190624" src="https://github.com/user-attachments/assets/beb49cb3-377a-432d-803d-01d88988bc16" />
+    </td>
+  </tr>
+</table>
 
 ### ✍️ Registro manual de alimentos
-- Cadastro de alimentos que não estão disponíveis no catálogo.
-- Inserção de nome e quantidade.
-- Registro de calorias, proteínas, carboidratos e gorduras.
-- Cálculo automático de calorias com base nos macronutrientes.
-- Possibilidade de informar manualmente o valor calórico.
-- Salvamento dos alimentos personalizados para reutilização.
-<img width="200" height="433" alt="image" src="https://github.com/user-attachments/assets/c4eaa642-d8d4-4cd9-af3d-77a0bfb2ef07" />
+
+<table>
+  <tr>
+    <td valign="top">
+      <ul>
+        <li>Cadastro de alimentos que não estão disponíveis no catálogo.</li>
+        <li>Inserção de nome e quantidade.</li>
+        <li>Registro de calorias, proteínas, carboidratos e gorduras.</li>
+        <li>Cálculo automático de calorias com base nos macronutrientes.</li>
+        <li>Possibilidade de informar manualmente o valor calórico.</li>
+        <li>Salvamento dos alimentos personalizados para reutilização.</li>
+      </ul>
+    </td>
+    <td valign="top" align="center">
+      <img width="200" height="433" alt="image" src="https://github.com/user-attachments/assets/c4eaa642-d8d4-4cd9-af3d-77a0bfb2ef07" />
+    </td>
+  </tr>
+</table>
 
 ### 🥪 Montagem de pratos personalizados
-- Criação de pratos com nomes personalizados.
-- Seleção de alimentos do catálogo como ingredientes.
-- Definição da quantidade de cada ingrediente em gramas.
-- Cálculo automático do peso total do prato.
-- Cálculo dos valores nutricionais totais.
-- Salvamento de pratos para utilização posterior.
-- Adição de pratos salvos diretamente às refeições.
-<img width="200" height="433" alt="image" src="https://github.com/user-attachments/assets/518e4b4d-23a6-4238-ac81-a9032493db8b" />
+
+<table>
+  <tr>
+    <td valign="top">
+      <ul>
+        <li>Criação de pratos com nomes personalizados.</li>
+        <li>Seleção de alimentos do catálogo como ingredientes.</li>
+        <li>Definição da quantidade de cada ingrediente em gramas.</li>
+        <li>Cálculo automático do peso total do prato.</li>
+        <li>Cálculo dos valores nutricionais totais.</li>
+        <li>Salvamento de pratos para utilização posterior.</li>
+        <li>Adição de pratos salvos diretamente às refeições.</li>
+      </ul>
+    </td>
+    <td valign="top" align="center">
+      <img width="200" height="433" alt="image" src="https://github.com/user-attachments/assets/518e4b4d-23a6-4238-ac81-a9032493db8b" />
+    </td>
+  </tr>
+</table>
 
 ### 📅 Histórico alimentar
-- Calendário para selecionar datas anteriores.
-- Consulta dos registros de cada dia.
-- Resumo das calorias consumidas na data selecionada.
-- Comparação entre consumo e meta diária.
-- Organização dos registros por refeição.
-- Exibição dos alimentos e pratos registrados.
-- Consulta dos valores calóricos de cada refeição.
-<img width="200" height="433" alt="image" src="https://github.com/user-attachments/assets/2f0225b5-9ca5-49f0-b40c-b8414bded36f" />
 
+<table>
+  <tr>
+    <td valign="top">
+      <ul>
+        <li>Calendário para selecionar datas anteriores.</li>
+        <li>Consulta dos registros de cada dia.</li>
+        <li>Resumo das calorias consumidas na data selecionada.</li>
+        <li>Comparação entre consumo e meta diária.</li>
+        <li>Organização dos registros por refeição.</li>
+        <li>Exibição dos alimentos e pratos registrados.</li>
+        <li>Consulta dos valores calóricos de cada refeição.</li>
+      </ul>
+    </td>
+    <td valign="top" align="center">
+      <img width="200" height="433" alt="image" src="https://github.com/user-attachments/assets/2f0225b5-9ca5-49f0-b40c-b8414bded36f" />
+    </td>
+  </tr>
+</table>
 
 ### ☁️ Integração com Supabase
 - Armazenamento dos dados na nuvem.
@@ -143,7 +212,7 @@ Antes de executar o projeto, é necessário ter instalado:
 ### 1. Clone o repositório
 
 ```bash
-git clone https://github.com/SEU-USUARIO/Caloria-Plus.git
+git clone [https://github.com/SEU-USUARIO/Caloria-Plus.git](https://github.com/SEU-USUARIO/Caloria-Plus.git)
 ```
 
 ### 2. Entre na pasta do projeto
