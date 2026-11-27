@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AppColors {
   static const Color primary = Color(0xFF087F5B);
@@ -13,7 +14,18 @@ class AppColors {
   static const Color accent = Color(0xFFE9A23B);
 }
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  const supabaseKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+  if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
+    throw Exception('Configure as credenciais do Supabase.');
+  }
+
+  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
+
   runApp(const CalorieTrackerApp());
 }
 
@@ -102,7 +114,32 @@ class CalorieTrackerApp extends StatelessWidget {
           }),
         ),
       ),
-      home: const LoginScreen(),
+      home: const AuthGateScreen(),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// CONTROLE DE SESSÃO: decide se o usuário verá o login ou o aplicativo.
+// -----------------------------------------------------------------------------
+class AuthGateScreen extends StatelessWidget {
+  const AuthGateScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = Supabase.instance.client.auth;
+
+    return StreamBuilder<AuthState>(
+      stream: auth.onAuthStateChange,
+      builder: (context, snapshot) {
+        final session = snapshot.data?.session ?? auth.currentSession;
+
+        if (session != null) {
+          return const MainNavigationScreen();
+        }
+
+        return const LoginScreen();
+      },
     );
   }
 }
@@ -120,11 +157,42 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool _isLoading = false;
 
-  void _handleLogin() {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const MainNavigationScreen()),
+  Future<void> _handleLogin() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      _showMessage('Informe seu e-mail e sua senha.');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      await Supabase.instance.client.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
+      // O AuthGate detecta a sessão e abre a navegação principal.
+    } on AuthException catch (error) {
+      final message =
+          error.message.toLowerCase().contains('email not confirmed')
+          ? 'Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.'
+          : 'Não foi possível entrar. Confira seu e-mail e sua senha.';
+      _showMessage(message);
+    } catch (error) {
+      _showMessage('Ocorreu um erro ao fazer login. Tente novamente.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -181,10 +249,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextFormField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
+                    autocorrect: false,
                     decoration: const InputDecoration(
                       labelText: 'E-mail',
                       prefixIcon: Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -194,21 +262,249 @@ class _LoginScreenState extends State<LoginScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Senha',
                       prefixIcon: Icon(Icons.lock_outline),
-                      border: OutlineInputBorder(),
                     ),
+                    onFieldSubmitted: (_) => _isLoading ? null : _handleLogin(),
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton(
-                    onPressed: _handleLogin,
-                    child: const Text('Entrar', style: TextStyle(fontSize: 16)),
+                    onPressed: _isLoading ? null : _handleLogin,
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Entrar', style: TextStyle(fontSize: 16)),
                   ),
                   const SizedBox(height: 12),
                   TextButton(
-                    onPressed: () {},
+                    onPressed: _isLoading
+                        ? null
+                        : () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const RegisterScreen(),
+                              ),
+                            );
+                          },
                     child: const Text('Não tem uma conta? Cadastre-se'),
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 2. TELA DE CADASTRO
+// -----------------------------------------------------------------------------
+class RegisterScreen extends StatefulWidget {
+  const RegisterScreen({super.key});
+
+  @override
+  State<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  bool _isLoading = false;
+
+  Future<void> _handleRegister() async {
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final confirmation = _confirmPasswordController.text;
+
+    if (name.isEmpty ||
+        email.isEmpty ||
+        password.isEmpty ||
+        confirmation.isEmpty) {
+      _showMessage('Preencha todos os campos.');
+      return;
+    }
+    if (!email.contains('@') || !email.contains('.')) {
+      _showMessage('Informe um endereço de e-mail válido.');
+      return;
+    }
+    if (password.length < 6) {
+      _showMessage('A senha deve ter pelo menos 6 caracteres.');
+      return;
+    }
+    if (password != confirmation) {
+      _showMessage('As senhas não coincidem.');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      final response = await Supabase.instance.client.auth.signUp(
+        email: email,
+        password: password,
+        data: {'full_name': name},
+      );
+
+      if (!mounted) return;
+
+      if (response.session == null) {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Confirme seu e-mail'),
+            content: Text(
+              'Enviamos um link de confirmação para $email. '
+              'Abra a mensagem e confirme seu endereço antes de fazer login.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Entendi'),
+              ),
+            ],
+          ),
+        );
+
+        if (mounted) Navigator.pop(context);
+      } else {
+        _showMessage('Conta criada com sucesso!');
+        Navigator.pop(context);
+      }
+    } on AuthException catch (error) {
+      _showMessage(_friendlyAuthError(error.message));
+    } catch (error) {
+      _showMessage('Não foi possível criar a conta. Tente novamente.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  String _friendlyAuthError(String message) {
+    final value = message.toLowerCase();
+    if (value.contains('already registered') ||
+        value.contains('already been registered')) {
+      return 'Este e-mail já possui uma conta. Tente fazer login.';
+    }
+    if (value.contains('password')) {
+      return 'A senha não atende aos requisitos configurados.';
+    }
+    if (value.contains('email')) {
+      return 'Verifique o endereço de e-mail informado.';
+    }
+    return 'Não foi possível criar a conta: $message';
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Criar conta')),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Icon(
+                  Icons.person_add_alt_1_rounded,
+                  color: AppColors.primary,
+                  size: 54,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Crie sua conta no Caloria+',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.darkGreen,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Seus registros ficarão associados à sua conta.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.muted),
+                ),
+                const SizedBox(height: 28),
+                TextField(
+                  controller: _nameController,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Nome completo',
+                    prefixIcon: Icon(Icons.person_outline),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  autocorrect: false,
+                  decoration: const InputDecoration(
+                    labelText: 'E-mail',
+                    prefixIcon: Icon(Icons.email_outlined),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _passwordController,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Senha (mínimo de 6 caracteres)',
+                    prefixIcon: Icon(Icons.lock_outline),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _confirmPasswordController,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirmar senha',
+                    prefixIcon: Icon(Icons.lock_reset_outlined),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  onPressed: _isLoading ? null : _handleRegister,
+                  child: _isLoading
+                      ? const SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('Criar conta'),
+                ),
+              ],
             ),
           ),
         ),
@@ -229,6 +525,33 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
+  bool _isLoadingUserData = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserData();
+  }
+
+  Future<void> _loadUserData() async {
+    try {
+      await FoodEntryStore.loadUserData();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Não foi possível carregar seu perfil ou sua meta. '
+              'Verifique as políticas do Supabase.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoadingUserData = false);
+    }
+  }
 
   final List<Widget> _screens = [
     const DashboardScreen(),
@@ -237,6 +560,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoadingUserData) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+      );
+    }
+
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _screens),
       bottomNavigationBar: NavigationBar(
@@ -263,35 +594,444 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 }
 
-// Armazenamento temporário em memória: os registros duram enquanto o app estiver aberto.
+// Armazenamento local sincronizado com o Supabase.
 class FoodEntryStore {
   static final List<Map<String, dynamic>> entries = [];
   static final List<Map<String, dynamic>> savedFoods = [];
   static final List<Map<String, dynamic>> savedDishes = [];
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
   static double calorieGoal = 2000;
+  static String profileName = '';
 
-  static void add(Map<String, dynamic> entry) {
-    entries.add({...entry, 'date': DateTime.now()});
+  static String _mealTypeToDatabase(String meal) {
+    switch (meal.toLowerCase()) {
+      case 'café da manhã':
+        return 'cafe_da_manha';
+      case 'almoço':
+        return 'almoco';
+      case 'lanche da tarde':
+        return 'lanche';
+      case 'jantar':
+        return 'jantar';
+      default:
+        throw ArgumentError('Tipo de refeição não reconhecido: $meal');
+    }
+  }
+
+  static String _mealTypeFromDatabase(String meal) {
+    switch (meal) {
+      case 'cafe_da_manha':
+        return 'Café da manhã';
+      case 'almoco':
+        return 'Almoço';
+      case 'lanche':
+        return 'Lanche da tarde';
+      case 'jantar':
+        return 'Jantar';
+      default:
+        return meal;
+    }
+  }
+
+  static String _dateKey(DateTime date) {
+    return '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
+  }
+
+  static double _number(dynamic value) => value is num ? value.toDouble() : 0.0;
+
+  // Localiza um alimento do catálogo ou cria/atualiza um alimento particular.
+  // O meal_items.food_id precisa apontar para um registro real em foods.
+  static Future<String> _ensureFoodId(
+    Map<String, dynamic> food, {
+    bool personal = false,
+  }) async {
+    final supabase = Supabase.instance.client;
+    final user = supabase.auth.currentUser;
+    if (user == null) throw StateError('Nenhum usuário autenticado.');
+
+    final name = (food['name'] ?? '').toString().trim();
+    if (name.isEmpty) throw StateError('Alimento sem nome.');
+
+    if (!personal) {
+      final catalog = await supabase
+          .from('foods')
+          .select('id')
+          .eq('is_catalog', true)
+          .ilike('name', name)
+          .limit(1);
+      if (catalog.isNotEmpty) return catalog.first['id'].toString();
+    }
+
+    final owned = await supabase
+        .from('foods')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('is_catalog', false)
+        .ilike('name', name)
+        .limit(1);
+
+    final factor = food['factorTo100g'] is num
+        ? (food['factorTo100g'] as num).toDouble()
+        : 1.0;
+    final values = <String, dynamic>{
+      'user_id': user.id,
+      'name': name,
+      'category': (food['category'] ?? 'Personalizados').toString(),
+      'calories': _number(food['calories']) * factor,
+      'protein_g': _number(food['protein']) * factor,
+      'carbs_g': _number(food['carbs']) * factor,
+      'fat_g': _number(food['fat']) * factor,
+      'is_catalog': false,
+    };
+
+    if (owned.isNotEmpty) {
+      final id = owned.first['id'].toString();
+      await supabase.from('foods').update(values).eq('id', id);
+      return id;
+    }
+
+    final inserted = await supabase
+        .from('foods')
+        .insert(values)
+        .select('id')
+        .single();
+    return inserted['id'].toString();
+  }
+
+  static Future<String> _ensureMealId(DateTime date, String meal) async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) throw StateError('Nenhum usuário autenticado.');
+
+    final result = await Supabase.instance.client
+        .from('meals')
+        .upsert({
+          'user_id': user.id,
+          'meal_date': _dateKey(date),
+          'meal_type': _mealTypeToDatabase(meal),
+        }, onConflict: 'user_id,meal_date,meal_type')
+        .select('id')
+        .single();
+    return result['id'].toString();
+  }
+
+  static Future<String> _ensureDishId(Map<String, dynamic> dish) async {
+    final supabase = Supabase.instance.client;
+    final user = supabase.auth.currentUser;
+    if (user == null) throw StateError('Nenhum usuário autenticado.');
+
+    final name = (dish['name'] ?? '').toString().trim();
+    if (name.isEmpty) throw StateError('Prato sem nome.');
+
+    final existing = await supabase
+        .from('dishes')
+        .select('id')
+        .eq('user_id', user.id)
+        .ilike('name', name)
+        .limit(1);
+
+    final values = <String, dynamic>{
+      'user_id': user.id,
+      'name': name,
+      'total_weight_g': _number(dish['grams']),
+      'calories': _number(dish['calories']),
+      'protein_g': _number(dish['protein']),
+      'carbs_g': _number(dish['carbs']),
+      'fat_g': _number(dish['fat']),
+    };
+
+    late final String dishId;
+    if (existing.isNotEmpty) {
+      dishId = existing.first['id'].toString();
+      await supabase.from('dishes').update(values).eq('id', dishId);
+      await supabase.from('dish_items').delete().eq('dish_id', dishId);
+    } else {
+      final inserted = await supabase
+          .from('dishes')
+          .insert(values)
+          .select('id')
+          .single();
+      dishId = inserted['id'].toString();
+    }
+
+    final ingredients = (dish['ingredients'] as List? ?? []);
+    if (ingredients.isNotEmpty) {
+      final rows = <Map<String, dynamic>>[];
+      for (final raw in ingredients) {
+        final item = Map<String, dynamic>.from(raw as Map);
+        rows.add({
+          'dish_id': dishId,
+          'food_name': item['name'].toString(),
+          'quantity_g': _number(item['grams']),
+          'calories': _number(item['calories']),
+          'protein_g': _number(item['protein']),
+          'carbs_g': _number(item['carbs']),
+          'fat_g': _number(item['fat']),
+        });
+      }
+      await supabase.from('dish_items').insert(rows);
+    }
+    return dishId;
+  }
+
+  static Future<Map<String, dynamic>> saveDish(
+    Map<String, dynamic> dish,
+  ) async {
+    final id = await _ensureDishId(dish);
+    final saved = Map<String, dynamic>.from(dish)..['id'] = id;
+    final index = savedDishes.indexWhere(
+      (item) =>
+          (item['name'] as String).toLowerCase() ==
+          (saved['name'] as String).toLowerCase(),
+    );
+    if (index >= 0) {
+      savedDishes[index] = saved;
+    } else {
+      savedDishes.add(saved);
+    }
+    revision.value++;
+    return saved;
+  }
+
+  // Carrega perfil, meta, alimentos pessoais, pratos e histórico alimentar.
+  static Future<void> loadUserData() async {
+    final supabase = Supabase.instance.client;
+    final user = supabase.auth.currentUser;
+    if (user == null) return;
+
+    entries.clear();
+    savedFoods.clear();
+    savedDishes.clear();
+    profileName = user.userMetadata?['full_name']?.toString().trim() ?? '';
+
+    final profile = await supabase
+        .from('profiles')
+        .select('full_name')
+        .eq('id', user.id)
+        .maybeSingle();
+    final databaseName = (profile?['full_name'] as String?)?.trim();
+    if (databaseName != null && databaseName.isNotEmpty) {
+      profileName = databaseName;
+    }
+
+    final goal = await supabase
+        .from('user_goals')
+        .select('daily_calories')
+        .eq('user_id', user.id)
+        .maybeSingle();
+    final savedGoal = goal?['daily_calories'];
+    if (savedGoal is num && savedGoal > 0) {
+      calorieGoal = savedGoal.toDouble();
+    }
+
+    final foods = await supabase
+        .from('foods')
+        .select('id, name, category, calories, protein_g, carbs_g, fat_g')
+        .eq('user_id', user.id)
+        .eq('is_catalog', false);
+    for (final row in foods) {
+      savedFoods.add({
+        'id': row['id'],
+        'name': row['name'],
+        'category': row['category'] ?? 'Personalizados',
+        'calories': _number(row['calories']),
+        'protein': _number(row['protein_g']),
+        'carbs': _number(row['carbs_g']),
+        'fat': _number(row['fat_g']),
+        'icon': Icons.restaurant_rounded,
+      });
+    }
+
+    final dishes = await supabase
+        .from('dishes')
+        .select(
+          'id, name, total_weight_g, calories, protein_g, carbs_g, fat_g, '
+          'dish_items(food_name, quantity_g, calories, protein_g, carbs_g, fat_g)',
+        )
+        .eq('user_id', user.id);
+    for (final row in dishes) {
+      final ingredients = (row['dish_items'] as List? ?? []).map((raw) {
+        final item = Map<String, dynamic>.from(raw as Map);
+        return <String, dynamic>{
+          'name': item['food_name'],
+          'grams': _number(item['quantity_g']),
+          'calories': _number(item['calories']),
+          'protein': _number(item['protein_g']),
+          'carbs': _number(item['carbs_g']),
+          'fat': _number(item['fat_g']),
+        };
+      }).toList();
+      savedDishes.add({
+        'id': row['id'],
+        'name': row['name'],
+        'ingredients': ingredients,
+        'grams': _number(row['total_weight_g']),
+        'calories': _number(row['calories']),
+        'protein': _number(row['protein_g']),
+        'carbs': _number(row['carbs_g']),
+        'fat': _number(row['fat_g']),
+      });
+    }
+
+    final meals = await supabase
+        .from('meals')
+        .select(
+          'id, meal_date, meal_type, '
+          'meal_items(id, food_id, dish_id, entry_type, item_name, '
+          'quantity_g, calories, protein_g, carbs_g, fat_g)',
+        )
+        .eq('user_id', user.id)
+        .order('meal_date', ascending: false);
+
+    for (final mealRow in meals) {
+      final dateParts = mealRow['meal_date'].toString().split('-');
+      final date = DateTime(
+        int.parse(dateParts[0]),
+        int.parse(dateParts[1]),
+        int.parse(dateParts[2]),
+      );
+      final mealName = _mealTypeFromDatabase(mealRow['meal_type'].toString());
+      for (final raw in (mealRow['meal_items'] as List? ?? [])) {
+        final item = Map<String, dynamic>.from(raw as Map);
+        entries.add({
+          '_dbId': item['id'].toString(),
+          '_foodId': item['food_id']?.toString(),
+          '_dishId': item['dish_id']?.toString(),
+          'meal': mealName,
+          'name': item['item_name'].toString(),
+          'grams': _number(item['quantity_g']),
+          'calories': _number(item['calories']),
+          'protein': _number(item['protein_g']),
+          'carbs': _number(item['carbs_g']),
+          'fat': _number(item['fat_g']),
+          'isDish': item['entry_type'] == 'dish',
+          'date': date,
+        });
+      }
+    }
     revision.value++;
   }
 
-  // Atualiza a quantidade e recalcula os nutrientes proporcionalmente.
-  static void updateQuantity(Map<String, dynamic> entry, double newGrams) {
-    final oldGrams = (entry['grams'] as num).toDouble();
+  static Future<void> saveCalorieGoal(double value) async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) throw StateError('Nenhum usuário autenticado.');
+
+    await Supabase.instance.client.from('user_goals').upsert({
+      'user_id': user.id,
+      'daily_calories': value,
+    }, onConflict: 'user_id');
+    calorieGoal = value;
+    revision.value++;
+  }
+
+  static void clear() {
+    entries.clear();
+    savedFoods.clear();
+    savedDishes.clear();
+    calorieGoal = 2000;
+    profileName = '';
+    revision.value++;
+  }
+
+  static Future<void> add(
+    Map<String, dynamic> entry, {
+    Map<String, dynamic>? foodData,
+    Map<String, dynamic>? dishData,
+  }) async {
+    final date = entry['date'] is DateTime
+        ? entry['date'] as DateTime
+        : DateTime.now();
+    final mealId = await _ensureMealId(date, entry['meal'] as String);
+    final isDish = entry['isDish'] == true;
+
+    String? foodId;
+    String? dishId;
+    if (isDish) {
+      dishId = await _ensureDishId(dishData ?? entry);
+    } else {
+      final source =
+          foodData ??
+          {
+            'name': entry['name'],
+            'category': 'Personalizados',
+            'calories':
+                _number(entry['calories']) * 100 / _number(entry['grams']),
+            'protein':
+                _number(entry['protein']) * 100 / _number(entry['grams']),
+            'carbs': _number(entry['carbs']) * 100 / _number(entry['grams']),
+            'fat': _number(entry['fat']) * 100 / _number(entry['grams']),
+          };
+      foodId = await _ensureFoodId(
+        Map<String, dynamic>.from(source),
+        personal: foodData?['category'] == 'Personalizados',
+      );
+    }
+
+    final inserted = await Supabase.instance.client
+        .from('meal_items')
+        .insert({
+          'meal_id': mealId,
+          'food_id': foodId,
+          'dish_id': dishId,
+          'entry_type': isDish ? 'dish' : 'food',
+          'item_name': entry['name'],
+          'quantity_g': _number(entry['grams']),
+          'calories': _number(entry['calories']),
+          'protein_g': _number(entry['protein']),
+          'carbs_g': _number(entry['carbs']),
+          'fat_g': _number(entry['fat']),
+        })
+        .select('id')
+        .single();
+
+    entries.add({
+      ...entry,
+      '_dbId': inserted['id'].toString(),
+      '_foodId': foodId,
+      '_dishId': dishId,
+      'date': date,
+    });
+    revision.value++;
+  }
+
+  static Future<void> updateQuantity(
+    Map<String, dynamic> entry,
+    double newGrams,
+  ) async {
+    final oldGrams = _number(entry['grams']);
     if (oldGrams <= 0 || newGrams <= 0) return;
-
     final factor = newGrams / oldGrams;
+    final updated = {
+      'quantity_g': newGrams,
+      'calories': _number(entry['calories']) * factor,
+      'protein_g': _number(entry['protein']) * factor,
+      'carbs_g': _number(entry['carbs']) * factor,
+      'fat_g': _number(entry['fat']) * factor,
+    };
+    final id = entry['_dbId'];
+    if (id != null) {
+      await Supabase.instance.client
+          .from('meal_items')
+          .update(updated)
+          .eq('id', id.toString());
+    }
     entry['grams'] = newGrams;
-    entry['calories'] = (entry['calories'] as num).toDouble() * factor;
-    entry['protein'] = (entry['protein'] as num).toDouble() * factor;
-    entry['carbs'] = (entry['carbs'] as num).toDouble() * factor;
-    entry['fat'] = (entry['fat'] as num).toDouble() * factor;
+    entry['calories'] = updated['calories'];
+    entry['protein'] = updated['protein_g'];
+    entry['carbs'] = updated['carbs_g'];
+    entry['fat'] = updated['fat_g'];
     revision.value++;
   }
 
-  // Remove um alimento da refeição e avisa as telas para atualizar os totais.
-  static void remove(Map<String, dynamic> entry) {
+  static Future<void> remove(Map<String, dynamic> entry) async {
+    final id = entry['_dbId'];
+    if (id != null) {
+      await Supabase.instance.client
+          .from('meal_items')
+          .delete()
+          .eq('id', id.toString());
+    }
     entries.remove(entry);
     revision.value++;
   }
@@ -313,7 +1053,7 @@ class FoodEntryStore {
               meal == null ||
               (entry['meal'] as String).toLowerCase() == meal.toLowerCase(),
         )
-        .fold<double>(0, (sum, entry) => sum + (entry[key] as num).toDouble());
+        .fold<double>(0, (sum, entry) => sum + _number(entry[key]));
   }
 }
 
@@ -422,15 +1162,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
     controller.dispose();
     if (newGoal == null || !mounted) return;
 
-    setState(() => FoodEntryStore.calorieGoal = newGoal);
-    FoodEntryStore.revision.value++;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Meta diária atualizada para ${newGoal.round()} kcal.'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.darkGreen,
-      ),
-    );
+    try {
+      await FoodEntryStore.saveCalorieGoal(newGoal);
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Meta diária salva: ${newGoal.round()} kcal.'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.darkGreen,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível salvar sua meta. Tente novamente.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
@@ -495,11 +1246,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
           IconButton(
             icon: const Icon(Icons.logout_rounded),
             tooltip: 'Sair',
-            onPressed: () {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (context) => const LoginScreen()),
-              );
+            onPressed: () async {
+              try {
+                FoodEntryStore.clear();
+                await Supabase.instance.client.auth.signOut();
+              } catch (error) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Não foi possível sair. Tente novamente.'),
+                  ),
+                );
+              }
             },
           ),
           const SizedBox(width: 4),
@@ -511,7 +1269,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Seu resumo de hoje',
+              FoodEntryStore.profileName.isEmpty
+                  ? 'Seu resumo de hoje'
+                  : 'Olá, ${FoodEntryStore.profileName.split(' ').first}',
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 color: AppColors.darkGreen,
                 fontWeight: FontWeight.w800,
@@ -959,16 +1719,30 @@ class _AddFoodScreenState extends State<AddFoodScreen>
     final carbs = (food['carbs'] as double) * factor;
     final fat = (food['fat'] as double) * factor;
 
-    FoodEntryStore.add({
-      'meal': widget.mealName,
-      'name': food['name'] as String,
-      'grams': result,
-      'calories': calories,
-      'protein': protein,
-      'carbs': carbs,
-      'fat': fat,
-    });
+    try {
+      await FoodEntryStore.add({
+        'meal': widget.mealName,
+        'name': food['name'] as String,
+        'grams': result,
+        'calories': calories,
+        'protein': protein,
+        'carbs': carbs,
+        'fat': fat,
+      }, foodData: food);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Não foi possível salvar o alimento. Verifique sua conexão e as políticas do Supabase.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
 
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -980,7 +1754,7 @@ class _AddFoodScreenState extends State<AddFoodScreen>
     );
   }
 
-  void _saveManualFood() {
+  Future<void> _saveManualFood() async {
     final name = _foodNameController.text.trim();
     final quantity = _numberFrom(_weightController);
     final calories = _numberFrom(_caloriesController);
@@ -999,16 +1773,6 @@ class _AddFoodScreenState extends State<AddFoodScreen>
     final carbs = _numberFrom(_carbsController);
     final fat = _numberFrom(_fatController);
 
-    FoodEntryStore.add({
-      'meal': widget.mealName,
-      'name': name,
-      'grams': quantity,
-      'calories': calories,
-      'protein': protein,
-      'carbs': carbs,
-      'fat': fat,
-    });
-
     // Guarda os valores nutricionais normalizados por 100 g no catálogo.
     final factorTo100g = 100 / quantity;
     final savedFood = <String, dynamic>{
@@ -1021,6 +1785,30 @@ class _AddFoodScreenState extends State<AddFoodScreen>
       'icon': Icons.restaurant_rounded,
     };
 
+    try {
+      await FoodEntryStore.add({
+        'meal': widget.mealName,
+        'name': name,
+        'grams': quantity,
+        'calories': calories,
+        'protein': protein,
+        'carbs': carbs,
+        'fat': fat,
+      }, foodData: savedFood);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Não foi possível salvar o alimento. Tente novamente.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (!mounted) return;
     final existingIndex = FoodEntryStore.savedFoods.indexWhere(
       (food) => (food['name'] as String).toLowerCase() == name.toLowerCase(),
     );
@@ -1111,7 +1899,7 @@ class _AddFoodScreenState extends State<AddFoodScreen>
     });
   }
 
-  void _saveDish() {
+  Future<void> _saveDish() async {
     final name = _dishNameController.text.trim();
     if (name.isEmpty || _dishIngredients.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1137,16 +1925,21 @@ class _AddFoodScreenState extends State<AddFoodScreen>
       'fat': _dishTotal('fat'),
     };
 
-    final existingIndex = FoodEntryStore.savedDishes.indexWhere(
-      (item) => (item['name'] as String).toLowerCase() == name.toLowerCase(),
-    );
-
-    setState(() {
-      if (existingIndex >= 0) {
-        FoodEntryStore.savedDishes[existingIndex] = dish;
-      } else {
-        FoodEntryStore.savedDishes.add(dish);
+    try {
+      await FoodEntryStore.saveDish(dish);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível salvar o prato no Supabase.'),
+          ),
+        );
       }
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() {
       _dishNameController.clear();
       _dishIngredients.clear();
     });
@@ -1160,21 +1953,33 @@ class _AddFoodScreenState extends State<AddFoodScreen>
     );
   }
 
-  void _addSavedDishToMeal(Map<String, dynamic> dish) {
-    FoodEntryStore.add({
-      'meal': widget.mealName,
-      'name': dish['name'] as String,
-      'grams': (dish['grams'] as num).toDouble(),
-      'calories': (dish['calories'] as num).toDouble(),
-      'protein': (dish['protein'] as num).toDouble(),
-      'carbs': (dish['carbs'] as num).toDouble(),
-      'fat': (dish['fat'] as num).toDouble(),
-      'isDish': true,
-      'ingredients': (dish['ingredients'] as List)
-          .map((item) => Map<String, dynamic>.from(item as Map))
-          .toList(),
-    });
+  Future<void> _addSavedDishToMeal(Map<String, dynamic> dish) async {
+    try {
+      await FoodEntryStore.add({
+        'meal': widget.mealName,
+        'name': dish['name'] as String,
+        'grams': (dish['grams'] as num).toDouble(),
+        'calories': (dish['calories'] as num).toDouble(),
+        'protein': (dish['protein'] as num).toDouble(),
+        'carbs': (dish['carbs'] as num).toDouble(),
+        'fat': (dish['fat'] as num).toDouble(),
+        'isDish': true,
+        'ingredients': (dish['ingredients'] as List)
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList(),
+      }, dishData: dish);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível adicionar o prato à refeição.'),
+          ),
+        );
+      }
+      return;
+    }
 
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('${dish['name']} adicionado à ${widget.mealName}.'),
@@ -2284,7 +3089,18 @@ class MealDetailScreen extends StatelessWidget {
     controller.dispose();
 
     if (newQuantity == null) return;
-    FoodEntryStore.updateQuantity(entry, newQuantity);
+    try {
+      await FoodEntryStore.updateQuantity(entry, newQuantity);
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível atualizar o alimento no Supabase.'),
+          ),
+        );
+      }
+      return;
+    }
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2333,7 +3149,17 @@ class MealDetailScreen extends StatelessWidget {
 
     if (confirmed != true) return;
 
-    FoodEntryStore.remove(entry);
+    try {
+      await FoodEntryStore.remove(entry);
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível remover o alimento do Supabase.'),
+          ),
+        );
+      }
+    }
   }
 
   bool _isToday(DateTime date) {
